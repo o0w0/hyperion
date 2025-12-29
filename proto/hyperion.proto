@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package hyperion;
+
+service Agent {
+  rpc PollTask (TaskRequest) returns (TaskAssignment) {}
+  rpc StreamTelemetry (stream FuzzerTelemetry) returns (stream ControlCommand) {}
+  rpc ReportCrash (CrashReport) returns (CrashAcknowledgement) {}
+  rpc UploadSeed (SeedInfo) returns (SeedAcknowledgement) {}
+}
+
+message TaskRequest {
+  string agent_id = 1;
+  ResourceCapabilities capabilities = 2;
+}
+
+message ResourceCapabilities {
+  bool has_intel_pt = 1;
+  string os = 2;
+  uint64 ram_mb = 3;
+  repeated string supported_engines = 4;
+}
+
+message TaskAssignment {
+  string task_id = 1;
+  enum TaskType {
+    FUZZ = 0;
+    MINIMIZE = 1;
+    MERGE = 2;
+    ANALYZE = 3;
+    STATIC_ANALYSIS = 4;
+    COVERAGE_MAP = 5;
+    WAIT = 6;
+  }
+  TaskType type = 2;
+  string target_binary_url = 3;
+  string snapshot_url = 4;
+  string initial_corpus_url = 5;
+  string engine_config = 6;
+}
+
+message FuzzerTelemetry {
+  string agent_id = 1;
+  string task_id = 2;
+  int64 timestamp = 3;
+  oneof payload {
+    FuzzerStats stats = 4;
+    LogMessage log = 5;
+  }
+}
+
+message FuzzerStats {
+  double execs_per_sec = 1;
+  uint64 edges_found = 2;
+  uint64 cycles_done = 3;
+  string power_schedule = 4;
+  uint32 depth = 5;
+  double stability = 6;
+  uint64 current_path = 7;
+}
+
+message LogMessage {
+  string level = 1;
+  string message = 2;
+}
+
+message ControlCommand {
+  enum CommandType {
+    CONTINUE = 0;
+    PAUSE = 1;
+    ABORT = 2;
+    UPDATE_CONFIG = 3;
+  }
+  CommandType command = 1;
+  string config_payload = 2;
+}
+
+message CrashReport {
+  string agent_id = 1;
+  string task_id = 2;
+  string target_hash = 3;
+  string snapshot_hash = 4;
+  string input_hash = 5;
+  bytes crash_input = 6;
+  string stack_trace_signature = 7;
+  string reproduction_id = 8;
+}
+
+message CrashAcknowledgement {
+  bool stored = 1;
+  string crash_id = 2;
+}
+
+message SeedInfo {
+    string agent_id = 1;
+    string task_id = 2;
+    string input_hash = 3;
+    uint64 discovery_time = 4;
+}
+
+message SeedAcknowledgement {
+    bool is_new = 1;
+}
